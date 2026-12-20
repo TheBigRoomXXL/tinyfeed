@@ -1,6 +1,7 @@
 package tinyfeed
 
 import (
+	"net/url"
 	"slices"
 	"strings"
 	"time"
@@ -32,6 +33,8 @@ func itemComparator(orderBy string) func(a, b Item) int {
 		return compareChained(compareByFeedName, compareByPublicationDate, compareByUpdateDate, compareByAuthor, compareByLink)
 	case "author":
 		return compareChained(compareByAuthor, compareByPublicationDate, compareByUpdateDate, compareByFeedName, compareByLink)
+	case "domain":
+		return compareChained(compareByDomain, compareByPublicationDate, compareByUpdateDate, compareByAuthor, compareByFeedName, compareByLink)
 	default:
 		panic("invalid orderBy")
 	}
@@ -81,6 +84,20 @@ func compareByUpdateDate(a, b Item) int {
 
 func compareByFeedName(a, b Item) int {
 	return compareString(a.FeedName, b.FeedName)
+}
+
+func compareByDomain(a, b Item) int {
+	return compareString(domainOf(a), domainOf(b))
+}
+
+// domainOf returns the article link's host without a port, or "" when the link
+// does not parse.
+func domainOf(item Item) string {
+	parsed, err := url.Parse(item.Link)
+	if err != nil {
+		return ""
+	}
+	return parsed.Hostname()
 }
 
 func compareByLink(a, b Item) int {

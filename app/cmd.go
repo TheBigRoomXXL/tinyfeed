@@ -94,7 +94,7 @@ Flags:
   -q, --quiet                Add this flag to silence warnings.
   -r, --requests int         How many simultaneous requests can be made (default %d)
   -T, --timeout int          Timeout to get feeds in seconds (default %d)
-  -O, --order-by string      How to order the articles. Accept 'publication-date', 'update-date', 'feed-name','author'. (default %s)
+  -O, --order-by string      How to order the articles. Accept 'publication-date', 'update-date', 'feed-name', 'author', 'domain'. (default %s)
 
   -h, --help                 help for tinyfeed
 
@@ -154,8 +154,8 @@ func parseCmd(args []string, stdin io.Reader) (*Config, error) {
 	fs.Int64Var(&config.Interval, "interval", DefaultConfig.Interval, "Duration in minutes between execution. Ignored if not in daemon mode")
 	fs.Int64Var(&config.Interval, "I", DefaultConfig.Interval, "Duration in minutes between execution. Ignored if not in daemon mode")
 
-	fs.StringVar(&config.OrderBy, "order-by", DefaultConfig.OrderBy, "How to order the articles (publication-date, update-date, feed-name, author)")
-	fs.StringVar(&config.OrderBy, "O", DefaultConfig.OrderBy, "How to order the articles (publication-date, update-date, feed-name, author)")
+	fs.StringVar(&config.OrderBy, "order-by", DefaultConfig.OrderBy, "How to order the articles (publication-date, update-date, feed-name, author, domain)")
+	fs.StringVar(&config.OrderBy, "O", DefaultConfig.OrderBy, "How to order the articles (publication-date, update-date, feed-name, author, domain)")
 
 	urls, err := parseFlagsToTheEnd(fs, args)
 	if err != nil {
@@ -257,7 +257,7 @@ func readerToArgs(reader io.Reader) ([]string, error) {
 }
 
 func validateOrderBy(orderBy string) error {
-	accepted := []string{"publication-date", "update-date", "feed-name", "author"}
+	accepted := []string{"publication-date", "update-date", "feed-name", "author", "domain"}
 	for _, accept := range accepted {
 		if orderBy == accept {
 			return nil
