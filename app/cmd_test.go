@@ -84,6 +84,11 @@ func TestValidateOrderBy(t *testing.T) {
 			wantErr: false,
 		},
 		{
+			label:   "Valid domain",
+			input:   "domain",
+			wantErr: false,
+		},
+		{
 			label:   "Empty string",
 			input:   "",
 			wantErr: true,

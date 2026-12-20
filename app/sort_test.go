@@ -87,6 +87,23 @@ func TestSortItems(t *testing.T) {
 	}
 }
 
+func TestSortItemsByDomain(t *testing.T) {
+	items := []Item{
+		{Item: &gofeed.Item{Title: "B", Link: "https://b.example/post"}, FeedName: "Z-Feed"},
+		{Item: &gofeed.Item{Title: "A2", Link: "https://a.example/second"}, FeedName: "Y-Feed"},
+		{Item: &gofeed.Item{Title: "A1", Link: "https://a.example:8443/first"}, FeedName: "X-Feed"},
+	}
+
+	got := sortItems(items, "domain")
+
+	expected := []string{"A1", "A2", "B"}
+	for i, item := range got {
+		if item.Title != expected[i] {
+			t.Errorf("at index %d, expected %s, got %s", i, expected[i], item.Title)
+		}
+	}
+}
+
 func TestSortItemsWithNilDates(t *testing.T) {
 	now := time.Now()
 	itemNil := Item{Item: &gofeed.Item{Title: "NilDate", PublishedParsed: nil}}
