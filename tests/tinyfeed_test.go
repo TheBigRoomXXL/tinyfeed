@@ -136,3 +136,67 @@ func TestRunAllFeeds(t *testing.T) {
 		})
 	}
 }
+
+func TestRunWithFilters(t *testing.T) {
+	t.Parallel()
+
+	techRSS := `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+  <title>Tech Daily</title>
+  <link>https://tech.example</link>
+  <description>Tech feed</description>
+  <item><title>AI Chips</title><link>https://tech.example/technology/ai-chips</link><pubDate>Fri, 02 Jan 2026 00:00:00 +0000</pubDate></item>
+  <item><title>Tech Sports</title><link>https://tech.example/sports/game</link><pubDate>Thu, 01 Jan 2026 00:00:00 +0000</pubDate></item>
+</channel></rss>`
+
+	newsRSS := `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel>
+  <title>World News</title>
+  <link>https://news.example</link>
+  <description>News feed</description>
+  <item><title>Daily Headlines</title><link>https://news.example/world/headlines</link><pubDate>Fri, 02 Jan 2026 00:00:00 +0000</pubDate></item>
+  <item><title>Sponsored Post</title><link>https://news.example/sponsored/ad</link><pubDate>Thu, 01 Jan 2026 00:00:00 +0000</pubDate></item>
+</channel></rss>`
+
+	filterServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/tech.xml":
+			_, _ = w.Write([]byte(techRSS))
+		case "/news.xml":
+			_, _ = w.Write([]byte(newsRSS))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer filterServer.Close()
+
+	dir := t.TempDir()
+	outputPath := filepath.Join(dir, "index.html")
+
+	config := BaseConfig()
+	config.Urls = []string{filterServer.URL + "/tech.xml", filterServer.URL + "/news.xml"}
+	config.Include = tinyfeed.StringRepeatable{"feed:Tech Daily,link:/technology/"}
+	config.Exclude = tinyfeed.StringRepeatable{"title:sponsored"}
+	config.Output = outputPath
+
+	if err := tinyfeed.Run(&config); err != nil {
+		t.Fatalf("Run() error = %v", err)
+	}
+
+	body, err := os.ReadFile(outputPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	htmlOut := string(body)
+
+	for _, want := range []string{"AI Chips", "Daily Headlines"} {
+		if !strings.Contains(htmlOut, want) {
+			t.Errorf("output missing expected item %q", want)
+		}
+	}
+	for _, unwanted := range []string{"Tech Sports", "Sponsored Post"} {
+		if strings.Contains(htmlOut, unwanted) {
+			t.Errorf("output unexpectedly contains filtered item %q", unwanted)
+		}
+	}
+}

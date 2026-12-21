@@ -187,3 +187,51 @@ func TestParseCmdValidatesOrderBy(t *testing.T) {
 		t.Errorf("parseCmd() OrderBy = %q, want %q", config.OrderBy, "feed-name")
 	}
 }
+
+func TestParseCmdFilters(t *testing.T) {
+	config, err := parseCmd([]string{
+		"--include", "llm",
+		"--include", "feed:Tech,link:/technology/",
+		"--exclude", "title:sponsored",
+		"-E", "category:sports",
+		"-I", "60",
+		"https://a.example/rss",
+	}, nil)
+	if err != nil {
+		t.Fatalf("parseCmd() error = %v", err)
+	}
+
+	wantInclude := StringRepeatable{"llm", "feed:Tech,link:/technology/"}
+	if !slices.Equal(config.Include, wantInclude) {
+		t.Errorf("parseCmd() Include = %v, want %v", config.Include, wantInclude)
+	}
+
+	wantExclude := StringRepeatable{"title:sponsored", "category:sports"}
+	if !slices.Equal(config.Exclude, wantExclude) {
+		t.Errorf("parseCmd() Exclude = %v, want %v", config.Exclude, wantExclude)
+	}
+
+	if config.Interval != 60 {
+		t.Errorf("parseCmd() Interval = %d, want 60", config.Interval)
+	}
+}
+
+func TestParseCmdRejectsInvalidFilters(t *testing.T) {
+	tests := []struct {
+		name string
+		args []string
+	}{
+		{"empty include", []string{"--include", "", "https://a.example/rss"}},
+		{"empty exclude", []string{"--exclude", "", "https://a.example/rss"}},
+		{"empty field value", []string{"--include", "title:", "https://a.example/rss"}},
+		{"unterminated quote", []string{"-E", `"title:oops`, "https://a.example/rss"}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if _, err := parseCmd(tt.args, nil); err == nil {
+				t.Errorf("parseCmd(%v) expected error, got nil", tt.args)
+			}
+		})
+	}
+}
