@@ -41,6 +41,8 @@ Flags:
   -r, --requests int         How many simultaneous requests can be made (default 16)
   -T, --timeout int          Timeout to get feeds in seconds (default 15)
   -O, --order-by string      How to order the articles. Accept 'publication-date', 'update-date', 'feed-name','author'. (default publication-date)
+      --include string       Include only articles matching a CSV-like filter of field:value pairs (repeatable).
+  -E, --exclude string       Exclude articles matching a CSV-like filter of field:value pairs (repeatable).
 
   -h, --help                 help for tinyfeed
 
@@ -139,4 +141,49 @@ tinyfeed --input feeds.txt --output index.html --timeout 60
 
 # Short form
 tinyfeed -i feeds.txt -o index.html -T 60
+```
+
+### Filter articles
+
+Use `--include` and `--exclude` (`-E`) to filter articles before `--limit-per-feed` is applied.
+
+**Syntax rules:**
+
+- Each filter is a single CSV line of `field:value` pairs separated by `,` (combined with **AND**).
+- Repeating `--include` or `--exclude` combines multiple filters with **OR**.
+- Supported fields are `feed` (feed title), `link`, `title`, `category`, and `content` (description and content).
+- Matching is case-insensitive partial substring matching (`strings.Contains`), and `--exclude` always takes precedence over `--include`.
+- A condition without a known `field:` prefix matches against all fields. Only the first `:` is used to split `field:value`, so colons inside values (e.g. `title:Go: tips` or `https://example.com`) work without escaping.
+- Following standard CSV quoting, if a value contains `,` or `"`, wrap the **entire** `field:value` pair in double quotes (e.g. `"title:edge,case,with,comma"`, not `title:"edge,case,with,comma"`) and escape literal `"` as `""`.
+- For `--include`, combining `feed` with other conditions (e.g. `feed:Tech Daily,link:/technology/`) scopes that rule to matching feeds without affecting other feeds; passing `feed` alone (e.g. `--include "feed:Tech Daily"`) keeps only items from matching feeds. Mixing global and feed-scoped `--include` flags combines them with **OR**.
+
+Exclude articles mentioning LLMs:
+```bash
+tinyfeed --input feeds.txt --output index.html --exclude llm
+```
+
+Keep only articles about AI or LLMs:
+```bash
+tinyfeed --input feeds.txt --output index.html --include llm --include ai
+```
+
+Scope an `--include` rule to a specific feed (other feeds remain unaffected):
+```bash
+tinyfeed --input feeds.txt --output index.html --include "feed:Tech Daily,link:/technology/"
+```
+
+Keep only items from a specific feed:
+```bash
+tinyfeed --input feeds.txt --output index.html --include "feed:Tech Daily"
+```
+
+Exclude specific categories from specific feeds:
+```bash
+tinyfeed --input feeds.txt --output index.html -E "feed:Tech Daily,category:sports" -E "feed:World News,link:/politics/"
+```
+
+Quote conditions containing commas or double quotes (standard CSV quoting):
+```bash
+tinyfeed --input feeds.txt --output index.html --include 'feed:Tech Daily,"title:edge,case,with,comma"'
+tinyfeed --input feeds.txt --output index.html --include '"title:say ""hello"""'
 ```

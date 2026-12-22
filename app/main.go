@@ -86,7 +86,12 @@ func Run(config *Config) error {
 		)
 	}
 
-	feeds := parseFeeds(urls, config)
+	filter, err := compileItemFilter(config.Include, config.Exclude)
+	if err != nil {
+		return fmt.Errorf("fail to configure filters: %w", err)
+	}
+
+	feeds := parseFeeds(urls, filter, config)
 	items := prepareItems(feeds, config)
 
 	err = printHTML(feeds, items, config)
@@ -96,7 +101,7 @@ func Run(config *Config) error {
 	return nil
 }
 
-func parseFeeds(url_list []string, config *Config) []*gofeed.Feed {
+func parseFeeds(url_list []string, filter *itemFilter, config *Config) []*gofeed.Feed {
 	sem := make(chan struct{}, config.RequestSemaphore)
 	results := make([]*gofeed.Feed, len(url_list))
 	var wg sync.WaitGroup
@@ -111,7 +116,7 @@ func parseFeeds(url_list []string, config *Config) []*gofeed.Feed {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			results[i] = parseFeed(url, fp, config)
+			results[i] = parseFeed(url, fp, filter, config)
 		}()
 	}
 	wg.Wait()
@@ -122,7 +127,7 @@ func parseFeeds(url_list []string, config *Config) []*gofeed.Feed {
 	return success
 }
 
-func parseFeed(url string, fp *gofeed.Parser, config *Config) *gofeed.Feed {
+func parseFeed(url string, fp *gofeed.Parser, filter *itemFilter, config *Config) *gofeed.Feed {
 	feed, err := fp.ParseURL(url)
 	if err != nil {
 		if !config.Quiet {
@@ -135,6 +140,7 @@ func parseFeed(url string, fp *gofeed.Parser, config *Config) *gofeed.Feed {
 		feed.FeedLink = url
 	}
 
+	feed.Items = filterFeedItems(feed, filter)
 	sortFeedItems(feed, config.OrderBy)
 	feed.Items = feed.Items[:min(len(feed.Items), config.LimitPerFeed)]
 

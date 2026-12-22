@@ -91,6 +91,8 @@ Flags:
   -r, --requests int         How many simulaneous requests can be made (default 16)
   -T, --timeout int          Timeout to get feeds in seconds (default 15)
   -O, --order-by string      How to order the articles. Accept 'publication-date', 'update-date', 'feed-name','author'. (default publication-date)
+      --include string       Include only articles matching a CSV-like filter of field:value pairs (repeatable).
+  -E, --exclude string       Exclude articles matching a CSV-like filter of field:value pairs (repeatable).
 
   -h, --help                 help for tinyfeed
 ```

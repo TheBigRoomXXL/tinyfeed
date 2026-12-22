@@ -41,6 +41,8 @@ type Config struct {
 	Daemon           bool
 	Interval         int64
 	OrderBy          string
+	Include          StringRepeatable
+	Exclude          StringRepeatable
 	// The field bellow are only used during testing to ensure a stable ouput
 	Nonce     string
 	UpdatedAt time.Time
@@ -95,6 +97,8 @@ Flags:
   -r, --requests int         How many simultaneous requests can be made (default %d)
   -T, --timeout int          Timeout to get feeds in seconds (default %d)
   -O, --order-by string      How to order the articles. Accept 'publication-date', 'update-date', 'feed-name','author'. (default %s)
+      --include string       Include only articles matching a CSV-like filter of field:value pairs (repeatable).
+  -E, --exclude string       Exclude articles matching a CSV-like filter of field:value pairs (repeatable).
 
   -h, --help                 help for tinyfeed
 
@@ -108,6 +112,8 @@ func parseCmd(args []string, stdin io.Reader) (*Config, error) {
 	config := DefaultConfig
 	config.Scripts = make(StringRepeatable, 0)
 	config.Stylesheets = make(StringRepeatable, 0)
+	config.Include = make(StringRepeatable, 0)
+	config.Exclude = make(StringRepeatable, 0)
 
 	fs := flag.NewFlagSet("tinyfeed", flag.ContinueOnError)
 	fs.Usage = func() {} // Disable default usage message
@@ -157,6 +163,11 @@ func parseCmd(args []string, stdin io.Reader) (*Config, error) {
 	fs.StringVar(&config.OrderBy, "order-by", DefaultConfig.OrderBy, "How to order the articles (publication-date, update-date, feed-name, author)")
 	fs.StringVar(&config.OrderBy, "O", DefaultConfig.OrderBy, "How to order the articles (publication-date, update-date, feed-name, author)")
 
+	fs.Var(&config.Include, "include", "Include only articles matching a filter expression")
+
+	fs.Var(&config.Exclude, "exclude", "Exclude articles matching a filter expression")
+	fs.Var(&config.Exclude, "E", "Exclude articles matching a filter expression")
+
 	urls, err := parseFlagsToTheEnd(fs, args)
 	if err != nil {
 		return nil, fmt.Errorf("failed to parse flags: %w", err)
@@ -174,6 +185,11 @@ func parseCmd(args []string, stdin io.Reader) (*Config, error) {
 	config.Urls = urls
 
 	err = validateOrderBy(config.OrderBy)
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = compileItemFilter(config.Include, config.Exclude)
 	if err != nil {
 		return nil, err
 	}
